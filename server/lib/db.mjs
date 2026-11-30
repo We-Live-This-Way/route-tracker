@@ -81,6 +81,7 @@ if (!stopCols.includes("short_id")) {
 db.exec(
   "CREATE UNIQUE INDEX IF NOT EXISTS stops_route_code_hash ON stops(route_id, code_hash) WHERE code_hash IS NOT NULL"
 );
+db.exec("CREATE INDEX IF NOT EXISTS stops_code_hash ON stops(code_hash) WHERE code_hash IS NOT NULL");
 db.exec("CREATE UNIQUE INDEX IF NOT EXISTS stops_short_id ON stops(short_id) WHERE short_id IS NOT NULL");
 backfillShortIds();
 
@@ -280,6 +281,16 @@ export function clearStopCode(routeId, stopId) {
 
 export function findStopByCodeHash(routeId, hash) {
   return db.prepare("SELECT * FROM stops WHERE route_id = ? AND code_hash = ?").get(routeId, hash);
+}
+
+/** Public code lookup across all routes. If two routes share a code, the most recently updated route wins. */
+export function findStopByCodeHashAnyRoute(hash) {
+  return db
+    .prepare(
+      `SELECT s.* FROM stops s JOIN routes r ON r.id = s.route_id
+       WHERE s.code_hash = ? ORDER BY r.updated_at DESC LIMIT 1`
+    )
+    .get(hash);
 }
 
 export function createUnlock(routeId, stopId, ttlMs = 12 * 60 * 60 * 1000) {

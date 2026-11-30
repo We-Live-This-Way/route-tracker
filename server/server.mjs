@@ -20,6 +20,8 @@ import {
   getStops,
   newId,
   findStopByCodeHash,
+  findStopByCodeHashAnyRoute,
+  ensureShortId,
   setStopCodeHash,
   clearStopCode,
   createUnlock,
@@ -112,6 +114,39 @@ async function handle(req, res) {
   if (path === "/api/public" && method === "GET") {
     // listing public routes is not exposed
     return json(res, 404, { error: "Not found" });
+  }
+
+  // Public code lookup for a homepage "Track" box: tracker code in, that customer's link out.
+  // Every failure is the same generic 404, so it never reveals whether a route or stop exists.
+  if (path === "/api/lookup" && method === "POST") {
+    const ip = clientIp(req);
+    const limited = rateLimitUnlock(ip);
+    if (limited) {
+      res.setHeader("Retry-After", String(limited.retryAfter));
+      return json(res, 429, { error: "Too many attempts. Try again in a few minutes." });
+    }
+    let body = {};
+    try {
+      body = await readJson(req);
+    } catch {
+      body = {};
+    }
+    const normalized = normalizeCode(body.code || "");
+    let stop = null;
+    if (/^[A-Z]{2}\d{5}[A-Z]{3}$/.test(normalized)) {
+      try {
+        stop = findStopByCodeHashAnyRoute(hashCode(normalized));
+      } catch {
+        stop = null;
+      }
+    }
+    if (!stop) {
+      registerUnlockFailure(ip);
+      return json(res, 404, { error: "Not found" });
+    }
+    const short = ensureShortId(stop);
+    const link = PUBLIC_BASE_URL + "/t/" + encodeURIComponent(short) + "#" + normalized;
+    return json(res, 200, { short, embedUrl: link, fullUrl: link });
   }
 
   const unlockMatch = path.match(/^\/api\/public\/([^/]+)\/unlock$/);

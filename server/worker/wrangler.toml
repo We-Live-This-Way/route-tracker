@@ -1,0 +1,23 @@
+name = "route-tracker"
+main = "out/worker.js"
+compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+no_bundle = true
+
+[vars]
+PUBLIC_BASE_URL = "https://track.welivethisway.com"
+NOMINATIM_USER_AGENT = "WeLiveThisWayRouteTracker/1.0 (+https://github.com/We-Live-This-Way/route-tracker; https://track.welivethisway.com)"
+DEMO_TOKEN = "demo-boca"
+DEMO_ROUTE_ID = "boca-demo"
+
+[[durable_objects.bindings]]
+name = "ROUTE_MAP"
+class_name = "RouteMap"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RouteMap"]
+
+[triggers]
+crons = ["0 9 * * *"]

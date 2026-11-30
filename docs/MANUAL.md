@@ -209,7 +209,91 @@ Sizing tips:
 
 The embed page allows other sites to iframe it. You can later tighten that to your own domain with a Content Security Policy on the server if you want.
 
+## Homepage code box
+
+Use this when you want one "Track" box on your homepage instead of a map per route. The customer types the
+tracking code from your text (first initial + last initial + ZIP + 3-letter word, like `JD33431CAT`), and the box
+grows in place to show their live mini map, with an **Open full screen** link and a **Close** button.
+
+![Code box expanded with the live map](images/code-box-expanded.png)
+
+Important: this box takes the **tracker code**, not a Spoke short code. Spoke codes (like `jh33431`) point to Spoke
+and will not work here.
+
+### Option 1: one line
+
+```html
+<script src="https://track.welivethisway.com/embed.js" data-mode="code-box" data-height="460px"></script>
+```
+
+Optional attributes: `data-placeholder`, `data-button` (button text), `data-title` (iframe title),
+`data-class` (CSS class on the wrapper so you can style it).
+
+### Option 2: copy-paste HTML you can restyle
+
+```html
+<div id="track-box">
+  <form id="track-form">
+    <input id="track-code" placeholder="Tracking code, e.g. JD33431CAT" autocomplete="off" aria-label="Tracking code">
+    <button type="submit">Track</button>
+  </form>
+  <p id="track-msg" role="status"></p>
+  <div id="track-panel" hidden>
+    <div style="display:flex;justify-content:flex-end;gap:12px">
+      <a id="track-full" target="_blank" rel="noopener">Open full screen</a>
+      <button type="button" id="track-close">Close</button>
+    </div>
+    <iframe id="track-frame" title="Live delivery route" allowfullscreen
+      style="width:100%;height:460px;border:0;border-radius:12px;display:block"></iframe>
+  </div>
+</div>
+<script>
+(function () {
+  var API = "https://track.welivethisway.com/api/lookup";
+  var $ = function (id) { return document.getElementById(id); };
+  $("track-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var code = $("track-code").value.replace(/[\s-]+/g, "");
+    if (!code) return;
+    $("track-msg").textContent = "Looking up your delivery...";
+    fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: code }) })
+      .then(function (r) { return r.json().then(function (d) { return { status: r.status, d: d }; }); })
+      .then(function (r) {
+        if (r.status === 429) { $("track-msg").textContent = "Too many tries. Please wait a few minutes."; return; }
+        if (r.status !== 200) { $("track-msg").textContent = "We could not find that code. Check your text and try again."; return; }
+        $("track-msg").textContent = "";
+        $("track-frame").src = r.d.embedUrl;
+        $("track-full").href = r.d.fullUrl;
+        $("track-panel").hidden = false;
+      })
+      .catch(function () { $("track-msg").textContent = "Could not reach the tracker. Please try again."; });
+  });
+  $("track-close").addEventListener("click", function () {
+    $("track-panel").hidden = true;
+    $("track-frame").src = "about:blank";
+  });
+})();
+</script>
+```
+
+### The lookup API
+
+`POST /api/lookup` with JSON `{"code": "JD33431CAT"}`. Case, spaces and dashes don't matter.
+
+- **Found:** `200 {"short": "...", "embedUrl": "https://HOST/t/<short>#<CODE>", "fullUrl": "https://HOST/t/<short>#<CODE>"}`.
+  Load `embedUrl` in an iframe; it unlocks itself from the part after `#` and then removes the code from the address bar.
+  Use `fullUrl` for the full-screen link. Nothing about other stops or the route is returned.
+- **Anything else** (wrong code, bad format, deleted route): `404 {"error": "Not found"}`. It never says whether a route exists.
+- **Too many wrong codes:** `429` with `Retry-After`. Limits: 5 wrong codes per 10 minutes per visitor (IPv4 address
+  or IPv6 /64), plus a lockout of all lookups for the rest of a 10-minute window after 100 wrong codes from anyone.
+- CORS is open, so any page (your homepage included) can call it.
+- If the same code exists on two routes, the most recently updated route wins.
+
+To test, use the sample route codes `JD33431CAT` and `SM33432SKY`.
+
 ## Self-hosting the server
+
+To run it on Cloudflare Workers instead of your own machine (always on, no server to keep up), see [server/worker/README.md](../server/worker/README.md). That is how track.welivethisway.com runs.
 
 ### Requirements
 
