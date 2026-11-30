@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BodyCam Diaries · Track your delivery</title>
+  <style>
+    :root {
+      --bg: #0b0c0e;
+      --panel: #14171c;
+      --line: #2a2f38;
+      --text: #f4f0e8;
+      --muted: #9a9286;
+      --rec: #e10600;
+      --accent: #ff6b2c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(1200px 500px at 10% -10%, rgba(225,6,0,0.16), transparent 50%),
+        var(--bg);
+      color: var(--text);
+      font: 16px/1.5 "Segoe UI", system-ui, sans-serif;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 22px;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+    .rec {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--rec);
+      box-shadow: 0 0 0 4px rgba(225,6,0,0.25);
+    }
+    header nav a { color: var(--muted); text-decoration: none; margin-left: 16px; font-size: 0.92rem; }
+    main { max-width: 920px; margin: 0 auto; padding: 28px 20px 64px; }
+    h1 { font-size: clamp(1.6rem, 3vw, 2.2rem); margin: 0 0 8px; }
+    .lede { color: var(--muted); max-width: 40rem; margin: 0 0 22px; }
+    .box {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+    }
+    .box h2 { margin: 0 0 10px; font-size: 1rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+    iframe {
+      width: 100%;
+      height: min(62vh, 520px);
+      min-height: 380px;
+      border: 0;
+      border-radius: 12px;
+      display: block;
+      background: #dbe4ea;
+    }
+    .note {
+      margin: 14px 0 0;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    .codes { color: var(--text); font-family: ui-monospace, Menlo, monospace; }
+    footer { margin-top: 28px; color: var(--muted); font-size: 0.82rem; }
+    footer a { color: #c9b59a; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="rec" aria-hidden="true"></span> BodyCam Diaries</div>
+    <nav>
+      <a href="/demo.html">Track a delivery</a>
+      <a href="/driver?route=boca-demo">Driver demo</a>
+    </nav>
+  </header>
+  <main>
+    <h1>Today’s Boca route, on the page.</h1>
+    <p class="lede">This is a mock site layout so you can see how the map box sits in a page. Customers type their tracking code inside the box — no extra screens — and then only their stop, the live driver, the route up to them, and their ETA appear.</p>
+    <section class="box">
+      <h2>Track your drop-off</h2>
+      <iframe src="/embed/boca-demo" title="Live delivery route" loading="eager" allowfullscreen></iframe>
+      <p class="note">Demo only — these are fake customers, not real deliveries. Try <span class="codes">JD33431CAT</span> or <span class="codes">SM33432SKY</span>. Spaces and dashes are optional, and capitalization does not matter.</p>
+    </section>
+    <footer>
+      Temporary public demo. The throwaway driver login is on the <a href="/driver?route=boca-demo">driver page</a> (token <span class="codes">demo-boca</span>). This link lasts until the demo tunnel is stopped or the machine restarts.
+    </footer>
+  </main>
+</body>
+</html>

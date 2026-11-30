@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Route map embed</title>
+  <style>
+    :root { color-scheme: light; }
+    body { margin: 0 auto; max-width: 760px; padding: 32px 20px 64px; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; color: #142033; }
+    h1 { margin: 0 0 8px; font-size: 1.8rem; }
+    .lede { color: #4b5b70; margin: 0 0 24px; }
+    a { color: #155dbe; }
+    pre { background: #0f141c; color: #f3f6fb; padding: 14px; border-radius: 12px; overflow: auto; font-size: 0.85rem; }
+    iframe { width: 100%; height: 460px; border: 0; border-radius: 12px; display: block; background: #dbe4ea; }
+    h2 { font-size: 1.15rem; margin: 28px 0 8px; }
+  </style>
+</head>
+<body>
+  <h1>Live route map</h1>
+  <p class="lede">A map-only box you can drop on any page. Customers see the live driver, numbered stops, and the route — no extra screens to click through.</p>
+
+  <h2>Demo (sample Boca Raton stops, not real deliveries)</h2>
+  <iframe src="/embed/boca-demo" title="Sample live delivery route" loading="lazy" allowfullscreen></iframe>
+
+  <h2>Iframe snippet</h2>
+  <pre id="iframe"></pre>
+
+  <h2>Script tag (injects a responsive box)</h2>
+  <pre id="script"></pre>
+
+  <p>Drivers manage stops and share GPS at <a href="/driver">/driver</a>. Keep that page open on the phone while on the road.</p>
+
+  <script>
+    const base = location.origin;
+    document.getElementById("iframe").textContent =
+      `<iframe src="${base}/embed/boca-demo" title="Live delivery route" loading="lazy" allowfullscreen style="width:100%;height:420px;border:0;border-radius:12px;display:block"></iframe>`;
+    document.getElementById("script").textContent =
+      `<script src="${base}/embed.js" data-route="boca-demo" data-height="420px"><\/script>`;
+  </script>
+</body>
+</html>

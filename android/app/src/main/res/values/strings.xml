@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Route Driver</string>
+    <string name="share_notification_title">Sharing your location</string>
+    <string name="share_notification_text">Customers can see you on the live map.</string>
+    <string name="share_notification_stop">Stop sharing</string>
+</resources>

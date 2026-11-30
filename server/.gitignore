@@ -1,0 +1,14 @@
+.env
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/*.json
+node_modules/
+.DS_Store
+worker/out/
+worker/gen/
+worker/node_modules/
+worker/.wrangler/
+worker/.dev.vars
+backups/
+.env.production

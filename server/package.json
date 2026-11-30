@@ -1,0 +1,16 @@
+{
+  "name": "route-map",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Map-only live delivery route embed. Driver shares GPS and stops; customers see a placeable map box.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "seed": "node scripts/seed-sample.mjs",
+    "screenshot": "node scripts/screenshot.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT"
+}

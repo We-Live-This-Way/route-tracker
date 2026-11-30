@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Track your delivery</title>
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    html, body, #map { margin: 0; height: 100%; width: 100%; background: #dbe4ea; }
+    body { font-family: "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+    .chip {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 500;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      max-width: calc(100% - 24px);
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(11, 18, 32, 0.88);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+      pointer-events: none;
+      backdrop-filter: blur(8px);
+    }
+    .chip.on { display: inline-flex; }
+    .chip .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #3bdb8b;
+      box-shadow: 0 0 0 4px rgba(59, 219, 139, 0.25);
+      flex: none;
+    }
+    .chip.stale .dot { background: #f5c14a; box-shadow: 0 0 0 4px rgba(245, 193, 74, 0.25); }
+    .stop-mark {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      background: #0b1220;
+      color: #fff;
+      border: 2px solid #fff;
+      font: 700 12px/24px "Segoe UI", system-ui, sans-serif;
+      text-align: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+    }
+    .stop-mark.done {
+      background: #1f8a4c;
+      font-size: 13px;
+      line-height: 24px;
+    }
+    .stop-mark.next {
+      background: #ff6b2c;
+      box-shadow: 0 0 0 4px rgba(255, 107, 44, 0.35), 0 2px 8px rgba(0,0,0,0.35);
+    }
+    .driver-wrap {
+      width: 48px; height: 48px;
+      position: relative;
+    }
+    .driver-pulse {
+      position: absolute; inset: 0; border-radius: 50%;
+      background: rgba(26, 115, 232, 0.35);
+      animation: pulse 1.8s ease-out infinite;
+    }
+    .driver-core {
+      position: absolute; left: 50%; top: 50%;
+      width: 20px; height: 20px; margin: -10px 0 0 -10px;
+      border-radius: 50%;
+      background: #1a73e8;
+      border: 3px solid #fff;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.45);
+    }
+    .driver-core::after {
+      content: "";
+      position: absolute;
+      left: 50%; top: 3px;
+      width: 0; height: 0;
+      margin-left: -4px;
+      border-left: 4px solid transparent;
+      border-right: 4px solid transparent;
+      border-bottom: 6px solid #fff;
+      transform-origin: 50% 9px;
+      transform: rotate(var(--heading, 0deg));
+    }
+    @keyframes pulse {
+      0% { transform: scale(0.45); opacity: 0.9; }
+      100% { transform: scale(1); opacity: 0; }
+    }
+
+    .gate {
+      position: absolute;
+      inset: 0;
+      z-index: 600;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background:
+        linear-gradient(180deg, rgba(11,18,32,0.18), rgba(11,18,32,0.32)),
+        #dbe4ea;
+    }
+    .gate.on { display: flex; }
+    .gate-card {
+      width: min(340px, 100%);
+      background: #fff;
+      color: #142033;
+      border-radius: 16px;
+      padding: 18px 18px 16px;
+      box-shadow: 0 16px 40px rgba(11,18,32,0.22);
+    }
+    .gate-card h1 {
+      margin: 0 0 6px;
+      font-size: 1.05rem;
+    }
+    .gate-card p {
+      margin: 0 0 14px;
+      color: #5a6a7d;
+      font-size: 0.86rem;
+    }
+    .gate-card input {
+      width: 100%;
+      border: 1px solid #c9d3de;
+      border-radius: 10px;
+      padding: 11px 12px;
+      font: 600 16px/1.3 "Segoe UI", system-ui, sans-serif;
+      letter-spacing: 0.02em;
+    }
+    .gate-card button {
+      width: 100%;
+      margin-top: 10px;
+      border: 0;
+      border-radius: 10px;
+      padding: 11px 12px;
+      background: #ff6b2c;
+      color: #fff;
+      font: 700 15px/1 "Segoe UI", system-ui, sans-serif;
+      cursor: pointer;
+    }
+    .gate-card button:disabled { opacity: 0.6; cursor: wait; }
+    .gate-error { min-height: 1.2em; margin: 8px 0 0; color: #c1353f; font-size: 0.82rem; font-weight: 600; }
+    #map.hidden, .chip.hidden { visibility: hidden; }
+    .leaflet-control-attribution {
+      font-size: 10px !important;
+      background: rgba(255,255,255,0.75) !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="map" role="img" aria-label="Live delivery route map"></div>
+  <div class="chip" id="chip"><span class="dot"></span><span id="chipText"></span></div>
+  <div class="gate on" id="gate" aria-live="polite">
+    <form class="gate-card" id="gateForm">
+      <h1>Track your delivery</h1>
+      <p>Enter your tracking code (your initials, ZIP, and the 3-letter word).</p>
+      <input id="codeInput" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="JD33431CAT" aria-label="Tracking code" />
+      <button type="submit" id="gateBtn">Show my map</button>
+      <div class="gate-error" id="gateError"></div>
+    </form>
+  </div>
+  <script src="/vendor/leaflet/leaflet.js"></script>
+  <script>
+    if (typeof L === "undefined") {
+      document.getElementById("chip").classList.add("on", "stale");
+      document.getElementById("chipText").textContent = "Map library failed to load";
+      throw new Error("Leaflet failed to load");
+    }
+    const shortId = decodeURIComponent((location.pathname.split("/t/")[1] || "").split("/")[0]);
+    const apiBase = "/api/t/" + encodeURIComponent(shortId);
+    const map = L.map("map", { zoomControl: false, attributionControl: true });
+    L.control.zoom({ position: "bottomright" }).addTo(map);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a>"
+    }).addTo(map);
+
+    const layers = { path: null, donePath: null, stops: [], driver: null };
+    let fitted = false;
+    let pollTimer = null;
+    const storageKey = "route-map-unlock-t:" + shortId;
+    const chip = document.getElementById("chip");
+    const chipText = document.getElementById("chipText");
+    const gate = document.getElementById("gate");
+    const gateForm = document.getElementById("gateForm");
+    const codeInput = document.getElementById("codeInput");
+    const gateBtn = document.getElementById("gateBtn");
+    const gateError = document.getElementById("gateError");
+
+    function unlockToken() {
+      try { return sessionStorage.getItem(storageKey) || ""; }
+      catch { return ""; }
+    }
+    function setUnlockToken(token) {
+      try {
+        if (token) sessionStorage.setItem(storageKey, token);
+        else sessionStorage.removeItem(storageKey);
+      } catch {}
+    }
+    function showGate(message) {
+      gate.classList.add("on");
+      chip.classList.remove("on");
+      if (message) gateError.textContent = message;
+    }
+    function hideGate() {
+      gate.classList.remove("on");
+      gateError.textContent = "";
+    }
+
+    function stopIcon(stop, nextId) {
+      const cls = ["stop-mark"];
+      if (stop.status === "done") cls.push("done");
+      else if (nextId && stop.id === nextId) cls.push("next");
+      const html = stop.status === "done" ? "✓" : String(stop.n);
+      return L.divIcon({ className: "", html: `<div class="${cls.join(" ")}">${html}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] });
+    }
+
+    function driverIcon(heading) {
+      const deg = Number.isFinite(heading) ? heading : 0;
+      return L.divIcon({
+        className: "driver-icon",
+        html: `<div class="driver-wrap"><div class="driver-pulse"></div><div class="driver-core" style="--heading:${deg}deg"></div></div>`,
+        iconSize: [48, 48],
+        iconAnchor: [24, 24]
+      });
+    }
+
+    function setChip(data) {
+      if (!data?.eta?.label) { chip.classList.remove("on"); return; }
+      chipText.textContent = data.eta.label;
+      chip.classList.add("on");
+      const stale = /stale/.test(data.eta.label);
+      chip.classList.toggle("stale", stale);
+    }
+
+    function render(data) {
+      setChip(data);
+      if (layers.path) layers.path.remove();
+      if (layers.donePath) layers.donePath.remove();
+      layers.stops.forEach((m) => m.remove());
+      layers.stops = [];
+
+      const doneStops = new Set(data.stops.filter((s) => s.status === "done").map((s) => `${s.lat},${s.lng}`));
+      if (data.path && data.path.length > 1) {
+        layers.path = L.polyline(data.path, { color: "#1a73e8", weight: 5, opacity: 0.85 }).addTo(map);
+      }
+
+      const nextId = data.next && data.next.id;
+      for (const stop of data.stops) {
+        const marker = L.marker([stop.lat, stop.lng], { icon: stopIcon(stop, nextId), zIndexOffset: stop.status === "done" ? 200 : 400 });
+        if (stop.label) marker.bindTooltip(stop.label, { direction: "top", offset: [0, -12] });
+        else marker.bindTooltip(`Stop ${stop.n}${stop.status === "done" ? " · done" : ""}`, { direction: "top", offset: [0, -12] });
+        marker.addTo(map);
+        layers.stops.push(marker);
+      }
+
+      if (data.driver) {
+        const latlng = [data.driver.lat, data.driver.lng];
+        if (layers.driver) {
+          layers.driver.setLatLng(latlng);
+          layers.driver.setIcon(driverIcon(data.driver.heading));
+        } else {
+          layers.driver = L.marker(latlng, { icon: driverIcon(data.driver.heading), zIndexOffset: 1000 }).addTo(map);
+        }
+        layers.driver.bindTooltip("Driver", { direction: "top", offset: [0, -12] });
+      } else if (layers.driver) {
+        layers.driver.remove();
+        layers.driver = null;
+      }
+
+      if (!fitted) {
+        const pts = [];
+        data.stops.forEach((s) => pts.push([s.lat, s.lng]));
+        if (data.driver) pts.push([data.driver.lat, data.driver.lng]);
+        if (data.path) data.path.forEach((p) => pts.push(p));
+        if (pts.length) {
+          map.fitBounds(L.latLngBounds(pts), { padding: [28, 28], maxZoom: 14 });
+          fitted = true;
+        } else {
+          map.setView([26.358, -80.1], 13);
+          fitted = true;
+        }
+      }
+    }
+
+    async function fetchView(token) {
+      const res = await fetch(apiBase, {
+        cache: "no-store",
+        headers: token ? { "X-Unlock-Token": token } : {}
+      });
+      if (!res.ok) throw new Error("Route not found");
+      return res.json();
+    }
+
+    async function tick() {
+      const token = unlockToken();
+      if (!token) { showGate(); return; }
+      const data = await fetchView(token);
+      if (data.locked) {
+        setUnlockToken("");
+        fitted = false;
+        showGate();
+        return;
+      }
+      hideGate();
+      render(data);
+    }
+
+    gateForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const code = codeInput.value.trim();
+      if (!code) { gateError.textContent = "Enter your tracking code."; return; }
+      gateBtn.disabled = true;
+      gateError.textContent = "";
+      try {
+        const res = await fetch(apiBase + "/unlock", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 429) {
+          gateError.textContent = data.error || "Too many attempts. Try again in a few minutes.";
+          return;
+        }
+        if (!res.ok || !data.token) {
+          gateError.textContent = data.error || "Invalid code";
+          return;
+        }
+        setUnlockToken(data.token);
+        hideGate();
+        fitted = false;
+        render(data.route);
+        if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+        if (!pollTimer) pollTimer = setInterval(() => { tick().catch(() => {}); }, 10000);
+      } catch {
+        gateError.textContent = "Could not reach the tracker. Try again.";
+      } finally {
+        gateBtn.disabled = false;
+      }
+    });
+
+    function fragmentCode() {
+      const raw = location.hash ? location.hash.slice(1) : "";
+      try { return decodeURIComponent(raw).trim(); } catch { return raw.trim(); }
+    }
+
+    function startPolling() {
+      if (!pollTimer) pollTimer = setInterval(() => { tick().catch(() => {}); }, 10000);
+    }
+
+    map.setView([26.358, -80.1], 12);
+
+    const hashCode = fragmentCode();
+    if (hashCode && !unlockToken()) {
+      codeInput.value = hashCode;
+      // Auto-unlock from the URL fragment so the code is never sent as a query or path.
+      gateForm.requestSubmit();
+      history.replaceState(null, "", location.pathname + location.search);
+    } else if (unlockToken()) {
+      tick().then(startPolling).catch(() => {
+        setUnlockToken("");
+        showGate("This link is not available. Try again.");
+      });
+    }
+
+  </script>
+</body>
+</html>

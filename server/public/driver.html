@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Driver · Route map</title>
+  <style>
+    :root {
+      --bg: #0f141c;
+      --card: #1a2230;
+      --line: #2b3648;
+      --text: #f3f6fb;
+      --muted: #9aa7b8;
+      --accent: #ff6b2c;
+      --blue: #4c9dff;
+      --ok: #3bdb8b;
+      --danger: #ff6b7a;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 "Segoe UI", system-ui, sans-serif; }
+    body { max-width: 640px; margin: 0 auto; padding: 16px 16px 48px; }
+    h1 { font-size: 1.35rem; margin: 0 0 4px; }
+    .sub { color: var(--muted); margin: 0 0 16px; font-size: 0.92rem; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin: 0 0 14px; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin: 0 0 6px; }
+    input, textarea, select, button {
+      font: inherit; color: var(--text);
+    }
+    input, textarea, select {
+      width: 100%; background: #10161f; border: 1px solid var(--line);
+      border-radius: 10px; padding: 10px 12px;
+    }
+    textarea { min-height: 110px; resize: vertical; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    button, .btn {
+      appearance: none; border: 0; border-radius: 10px;
+      background: var(--accent); color: #fff; font-weight: 650;
+      padding: 10px 14px; cursor: pointer;
+    }
+    button.secondary { background: #2a3548; color: var(--text); }
+    button.ghost { background: transparent; color: var(--blue); padding-left: 0; padding-right: 0; }
+    button.danger { background: transparent; color: var(--danger); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .status { font-size: 0.9rem; color: var(--muted); margin-top: 8px; }
+    .status.live { color: var(--ok); font-weight: 650; }
+    .status.err { color: var(--danger); }
+    .stop {
+      display: grid; grid-template-columns: 36px 1fr auto; gap: 10px; align-items: center;
+      padding: 10px 0; border-top: 1px solid var(--line);
+    }
+    .stop:first-of-type { border-top: 0; }
+    .num {
+      width: 32px; height: 32px; border-radius: 50%; background: #0b1220;
+      display: grid; place-items: center; font-weight: 700; font-size: 0.85rem;
+    }
+    .num.done { background: #1f8a4c; }
+    .num.next { background: var(--accent); }
+    .addr { font-weight: 600; }
+    .meta { color: var(--muted); font-size: 0.8rem; }
+    .code-row { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 6px; margin-top: 8px; }
+    @media (max-width: 560px) { .code-row { grid-template-columns: 1fr 1fr; } }
+    .code-row input { padding: 8px 10px; font-size: 0.9rem; }
+    .code-set { color: var(--ok); font-size: 0.8rem; font-weight: 650; }
+    .reveal { margin-top: 6px; font-family: ui-monospace, Menlo, monospace; font-size: 0.85rem; color: var(--ok); }
+    .code-preview { font-family: ui-monospace, Menlo, monospace; font-weight: 700; letter-spacing: 0.04em; }
+    .word-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+    .hidden { display: none !important; }
+    .snippet { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem; white-space: pre-wrap; word-break: break-all; background: #10161f; padding: 10px; border-radius: 10px; }
+    a { color: var(--blue); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Driver route</h1>
+    <p class="sub">Add stops, share your live location, and drop a map-only box on your site.</p>
+  </header>
+
+  <form class="card" id="loginForm">
+    <label for="token">Driver token</label>
+    <input id="token" type="password" autocomplete="current-password" placeholder="Paste the token from your .env file" />
+    <div class="row">
+      <button type="submit">Unlock</button>
+    </div>
+    <p class="status" id="loginStatus"></p>
+  </form>
+
+  <div id="app" class="hidden">
+    <section class="card">
+      <label for="routeSelect">Route</label>
+      <select id="routeSelect"></select>
+      <div class="row">
+        <input id="newTitle" placeholder="New route title" style="flex:1;min-width:160px" />
+        <button type="button" class="secondary" id="createRoute">Create</button>
+      </div>
+      <div class="row">
+        <label for="privacy" style="margin:8px 0 0">Customer map privacy</label>
+      </div>
+      <select id="privacy">
+        <option value="approximate">Approximate pins (~100m), no addresses</option>
+        <option value="exact">Exact pins (still no street addresses unless you add public labels)</option>
+      </select>
+      <div class="row">
+        <button type="button" class="secondary" id="saveRoute">Save settings</button>
+        <button type="button" class="danger" id="deleteRoute">Delete route</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin:0 0 8px;font-size:1rem">Live location</h2>
+      <p class="sub" style="margin-bottom:8px">Keeps this page open on your phone. The map updates about every 15 seconds.</p>
+      <div class="row">
+        <button type="button" id="shareLoc">Share my location</button>
+        <button type="button" class="secondary hidden" id="stopLoc">Stop sharing</button>
+      </div>
+      <p class="status" id="locStatus">Location is off.</p>
+    </section>
+
+    <section class="card">
+      <h2 style="margin:0 0 8px;font-size:1rem">Stops</h2>
+      <label for="oneAddress">Add one address</label>
+      <input id="oneAddress" placeholder="200 NW 2nd Ave, Boca Raton, FL" />
+      <div class="code-row" style="margin-top:8px">
+        <input id="newFirst" placeholder="First initial" maxlength="1" autocomplete="off" />
+        <input id="newLast" placeholder="Last initial" maxlength="1" autocomplete="off" />
+        <input id="newZip" placeholder="ZIP" maxlength="10" inputmode="numeric" autocomplete="off" />
+        <input id="newOrder" placeholder="Order # (optional)" maxlength="12" autocomplete="off" />
+      </div>
+      <div class="word-row">
+        <span>Code: <span class="code-preview" id="newPreview">—</span></span>
+        <button type="button" class="secondary" id="newReroll">New word</button>
+      </div>
+      <div class="row"><button type="button" id="addOne">Add stop</button></div>
+      <label for="bulk" style="margin-top:14px">Or paste a list (one address per line)</label>
+      <textarea id="bulk" placeholder="Mizner Park, Boca Raton, FL&#10;Red Reef Park, Boca Raton, FL"></textarea>
+      <div class="row"><button type="button" class="secondary" id="addBulk">Add list</button></div>
+      <label for="csvFile" style="margin-top:14px">Or import a CSV</label>
+      <p class="meta">Columns: address, first initial, last initial (or initials), zip, optional order. Header row optional.</p>
+      <input id="csvFile" type="file" accept=".csv,text/csv,text/plain" />
+      <textarea id="csvText" placeholder='address,first,last,zip,order&#10;"200 NW 2nd Ave, Boca Raton, FL",J,D,33431,'></textarea>
+      <div class="row"><button type="button" class="secondary" id="importCsv">Import CSV</button></div>
+      <p class="status" id="stopStatus"></p>
+      <div id="stopList"></div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin:0 0 8px;font-size:1rem">Place this on your site</h2>
+      <p class="sub">Customers see only the map. No extra screens to click through.</p>
+      <p class="snippet" id="iframeSnippet"></p>
+      <div class="row">
+        <button type="button" class="secondary" id="copyIframe">Copy iframe</button>
+        <button type="button" class="secondary" id="copyScript">Copy script tag</button>
+        <a id="previewLink" href="#" target="_blank" rel="noopener">Open map</a>
+      </div>
+      <p class="snippet" id="scriptSnippet" style="margin-top:10px"></p>
+    </section>
+  </div>
+
+  <script>
+    const tokenInput = document.getElementById("token");
+    const loginForm = document.getElementById("loginForm");
+    const loginStatus = document.getElementById("loginStatus");
+    const app = document.getElementById("app");
+    const routeSelect = document.getElementById("routeSelect");
+    const privacy = document.getElementById("privacy");
+    const stopList = document.getElementById("stopList");
+    const locStatus = document.getElementById("locStatus");
+    const stopStatus = document.getElementById("stopStatus");
+    const shareBtn = document.getElementById("shareLoc");
+    const stopBtn = document.getElementById("stopLoc");
+
+    let token = sessionStorage.getItem("driverToken") || "";
+    let routes = [];
+    let current = null;
+    let watchId = null;
+    let lastPost = 0;
+    let words = [];
+    const wordByStop = {};
+    const lastCodes = {};
+
+    function randomWord(avoid) {
+      const pool = words.filter((w) => w !== avoid);
+      if (!pool.length) return avoid || "CAT";
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+    function wordFor(id) {
+      if (!wordByStop[id]) wordByStop[id] = randomWord();
+      return wordByStop[id];
+    }
+    function previewFrom(first, last, zip, word) {
+      const f = (first || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 1);
+      const l = (last || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 1);
+      const z = (zip || "").replace(/\D/g, "").slice(0, 5);
+      if (!f || !l || z.length !== 5 || !word) return "—";
+      return f + l + z + word;
+    }
+    function updateNewPreview() {
+      const el = document.getElementById("newPreview");
+      if (!el) return;
+      el.textContent = previewFrom(
+        document.getElementById("newFirst").value,
+        document.getElementById("newLast").value,
+        document.getElementById("newZip").value,
+        wordFor("new")
+      );
+    }
+    async function loadWords() {
+      const data = await api("/api/words");
+      words = data.words || [];
+      wordByStop.new = data.word || randomWord();
+      updateNewPreview();
+    }
+
+    tokenInput.value = token;
+
+    function headers() {
+      return { "Content-Type": "application/json", Authorization: "Bearer " + token };
+    }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(path, { ...opts, headers: { ...headers(), ...(opts.headers || {}) } });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || res.statusText);
+      return data;
+    }
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      token = tokenInput.value.trim();
+      loginStatus.textContent = "Checking…";
+      loginStatus.className = "status";
+      try {
+        const login = await api("/api/login", { method: "POST", body: JSON.stringify({ token }) });
+        sessionStorage.setItem("driverToken", token);
+        loginForm.classList.add("hidden");
+        app.classList.remove("hidden");
+        const isDemo = login.role === "demo";
+        document.getElementById("createRoute").classList.toggle("hidden", isDemo);
+        document.getElementById("newTitle").classList.toggle("hidden", isDemo);
+        document.getElementById("deleteRoute").classList.toggle("hidden", isDemo);
+        await loadWords();
+        await loadRoutes();
+      } catch (err) {
+        loginStatus.textContent = err.message;
+        loginStatus.className = "status err";
+      }
+    });
+
+    async function loadRoutes(preferId) {
+      const data = await api("/api/routes");
+      routes = data.routes;
+      const keep = preferId || routeSelect.value || new URLSearchParams(location.search).get("route");
+      routeSelect.innerHTML = routes.map((r) => `<option value="${r.id}">${escapeHtml(r.title)} (${r.done_count}/${r.stop_count})</option>`).join("");
+      if (!routes.length) {
+        current = null;
+        renderStops();
+        renderSnippets();
+        return;
+      }
+      if (keep && routes.some((r) => r.id === keep)) routeSelect.value = keep;
+      await selectRoute(routeSelect.value);
+    }
+
+    async function selectRoute(id) {
+      current = await api("/api/routes/" + encodeURIComponent(id));
+      privacy.value = current.privacy || "approximate";
+      renderStops();
+      renderSnippets();
+    }
+
+    routeSelect.addEventListener("change", () => selectRoute(routeSelect.value));
+
+    document.getElementById("createRoute").addEventListener("click", async () => {
+      const title = document.getElementById("newTitle").value.trim() || "Today's route";
+      const route = await api("/api/routes", { method: "POST", body: JSON.stringify({ title, privacy: privacy.value }) });
+      document.getElementById("newTitle").value = "";
+      await loadRoutes(route.id);
+    });
+
+    document.getElementById("saveRoute").addEventListener("click", async () => {
+      if (!current) return;
+      await api("/api/routes/" + current.id, { method: "PATCH", body: JSON.stringify({ privacy: privacy.value }) });
+      await selectRoute(current.id);
+    });
+
+    document.getElementById("deleteRoute").addEventListener("click", async () => {
+      if (!current) return;
+      if (!confirm("Delete this route?")) return;
+      await api("/api/routes/" + current.id, { method: "DELETE" });
+      await loadRoutes();
+    });
+
+    document.getElementById("addOne").addEventListener("click", async () => {
+      if (!current) return;
+      const address = document.getElementById("oneAddress").value.trim();
+      if (!address) return;
+      stopStatus.textContent = "Looking up address…";
+      try {
+        const created = await api("/api/routes/" + current.id + "/stops", { method: "POST", body: JSON.stringify({ address }) });
+        document.getElementById("oneAddress").value = "";
+        const first = document.getElementById("newFirst").value.trim();
+        const last = document.getElementById("newLast").value.trim();
+        const zip = document.getElementById("newZip").value.trim();
+        if (created.stop && first && last && zip) {
+          const coded = await api("/api/routes/" + current.id + "/stops/" + created.stop.id + "/code", {
+            method: "POST",
+            body: JSON.stringify({ first, last, zip, word: wordFor("new") })
+          });
+          lastCodes[created.stop.id] = coded.code;
+          document.getElementById("newFirst").value = "";
+          document.getElementById("newLast").value = "";
+          document.getElementById("newZip").value = "";
+          document.getElementById("newOrder").value = "";
+          wordByStop.new = randomWord(wordFor("new"));
+          updateNewPreview();
+          stopStatus.textContent = "Stop added. Customer code: " + coded.code;
+        } else {
+          stopStatus.textContent = "Stop added. Add initials and ZIP to set a code.";
+        }
+        await selectRoute(current.id);
+        await loadRoutes(current.id);
+      } catch (err) {
+        stopStatus.textContent = err.message;
+        stopStatus.className = "status err";
+      }
+    });
+
+    document.getElementById("addBulk").addEventListener("click", async () => {
+      if (!current) return;
+      const text = document.getElementById("bulk").value;
+      stopStatus.className = "status";
+      stopStatus.textContent = "Looking up addresses (one per second)…";
+      try {
+        const result = await api("/api/routes/" + current.id + "/stops/bulk", { method: "POST", body: JSON.stringify({ text }) });
+        document.getElementById("bulk").value = "";
+        const failed = result.errors?.length ? ` ${result.errors.length} failed.` : "";
+        stopStatus.textContent = `Added ${result.added.length} stops.${failed}`;
+        await selectRoute(current.id);
+        await loadRoutes(current.id);
+      } catch (err) {
+        stopStatus.textContent = err.message;
+        stopStatus.className = "status err";
+      }
+    });
+
+    function renderStops() {
+      if (!current) { stopList.innerHTML = ""; return; }
+      const stops = current.stops || [];
+      const next = stops.find((s) => s.status !== "done");
+      stopList.innerHTML = stops.map((s) => {
+        const cls = s.status === "done" ? "done" : (next && s.id === next.id ? "next" : "");
+        const title = escapeHtml(s.label || s.address || "Stop " + s.position);
+        const meta = s.status === "done" ? "Done" : (s.address && s.label ? escapeHtml(s.address) : "");
+        const action = s.status === "done"
+          ? `<button class="ghost" data-undo="${s.id}">Undo</button>`
+          : `<button data-done="${s.id}">Mark done</button>`;
+        const codeState = s.hasCode ? `<span class="code-set">Code set (hash only stored)</span>` : `<span class="meta">No customer code yet</span>`;
+        const w = wordFor(s.id);
+        return `<div class="stop" style="grid-template-columns: 36px 1fr auto; align-items:start">
+          <div class="num ${cls}">${s.status === "done" ? "✓" : s.position}</div>
+          <div>
+            <div class="addr">${title}</div>
+            <div class="meta">${meta}</div>
+            ${codeState}
+            <div class="code-row">
+              <input data-first="${s.id}" placeholder="First" maxlength="1" autocomplete="off" />
+              <input data-last="${s.id}" placeholder="Last" maxlength="1" autocomplete="off" />
+              <input data-zip="${s.id}" placeholder="ZIP" maxlength="10" inputmode="numeric" autocomplete="off" />
+              <input data-order="${s.id}" placeholder="Order # (optional)" maxlength="12" autocomplete="off" />
+            </div>
+            <div class="word-row">
+              <span>Code: <span class="code-preview" data-preview="${s.id}">—</span></span>
+              <button type="button" class="secondary" data-reroll="${s.id}">New word</button>
+              <button type="button" class="secondary" data-code="${s.id}">${s.hasCode ? "Replace code" : "Set code"}</button>
+              ${s.shortId ? `<button type="button" class="secondary" data-copylink="${s.id}" data-short="${s.shortId}">Copy customer link</button>` : ""}
+              ${s.hasCode ? `<button type="button" class="ghost" data-clearcode="${s.id}">Clear code</button>` : ""}
+            </div>
+            <div class="reveal" data-reveal="${s.id}"></div>
+          </div>
+          <div>${action}<br><button class="danger" data-del="${s.id}">Remove</button></div>
+        </div>`;
+      }).join("") || "<p class='meta'>No stops yet.</p>";
+      stopList.querySelectorAll("[data-preview]").forEach((el) => {
+        const id = el.getAttribute("data-preview");
+        const first = stopList.querySelector('[data-first="'+id+'"]')?.value || "";
+        const last = stopList.querySelector('[data-last="'+id+'"]')?.value || "";
+        const zip = stopList.querySelector('[data-zip="'+id+'"]')?.value || "";
+        el.textContent = previewFrom(first, last, zip, wordFor(id));
+      });
+    }
+
+    stopList.addEventListener("click", async (e) => {
+      const done = e.target.getAttribute("data-done");
+      const undo = e.target.getAttribute("data-undo");
+      const del = e.target.getAttribute("data-del");
+      const codeId = e.target.getAttribute("data-code");
+      const clearId = e.target.getAttribute("data-clearcode");
+      const rerollId = e.target.getAttribute("data-reroll");
+      const copyId = e.target.getAttribute("data-copylink");
+      if (!current) return;
+      try {
+        if (rerollId) {
+          wordByStop[rerollId] = randomWord(wordFor(rerollId));
+          const first = stopList.querySelector('[data-first="'+rerollId+'"]')?.value || "";
+          const last = stopList.querySelector('[data-last="'+rerollId+'"]')?.value || "";
+          const zip = stopList.querySelector('[data-zip="'+rerollId+'"]')?.value || "";
+          const preview = stopList.querySelector('[data-preview="'+rerollId+'"]');
+          if (preview) preview.textContent = previewFrom(first, last, zip, wordFor(rerollId));
+          return;
+        }
+        if (copyId) {
+          const shortId = e.target.getAttribute("data-short");
+          const code = lastCodes[copyId];
+          const url = location.origin + "/t/" + shortId + (code ? ("#" + code) : "");
+          await copyText(url);
+          stopStatus.textContent = code
+            ? "Copied auto-unlock link for this customer."
+            : "Copied the customer page link. Add #CODE to auto-unlock, or they can type the code.";
+          return;
+        }
+        if (done) await api("/api/routes/" + current.id + "/stops/" + done, { method: "PATCH", body: JSON.stringify({ status: "done" }) });
+        if (undo) await api("/api/routes/" + current.id + "/stops/" + undo, { method: "PATCH", body: JSON.stringify({ status: "pending" }) });
+        if (del && confirm("Remove this stop?")) await api("/api/routes/" + current.id + "/stops/" + del, { method: "DELETE" });
+        if (codeId) {
+          const first = stopList.querySelector('[data-first="' + codeId + '"]').value.trim();
+          const last = stopList.querySelector('[data-last="' + codeId + '"]').value.trim();
+          const zip = stopList.querySelector('[data-zip="' + codeId + '"]').value.trim();
+          const result = await api("/api/routes/" + current.id + "/stops/" + codeId + "/code", {
+            method: "POST",
+            body: JSON.stringify({ first, last, zip, word: wordFor(codeId) })
+          });
+          lastCodes[codeId] = result.code;
+          await selectRoute(current.id);
+          await loadRoutes(current.id);
+          const reveal = stopList.querySelector('[data-reveal="' + codeId + '"]');
+          const link = location.origin + "/t/" + result.shortId + "#" + result.code;
+          if (reveal) reveal.textContent = "Give the customer: " + result.code + "  ·  " + link;
+          stopStatus.className = "status";
+          stopStatus.textContent = "Code saved (hash only). Copy it now: " + result.code;
+          return;
+        }
+        if (clearId && confirm("Clear this customer code?")) {
+          await api("/api/routes/" + current.id + "/stops/" + clearId + "/code", { method: "DELETE" });
+        }
+        if (done || undo || del || clearId) {
+          await selectRoute(current.id);
+          await loadRoutes(current.id);
+        }
+      } catch (err) {
+        stopStatus.textContent = err.message;
+        stopStatus.className = "status err";
+      }
+    });
+
+    function renderSnippets() {
+      const base = location.origin;
+      const id = current ? current.id : "ROUTE_ID";
+      const iframe = `<iframe src="${base}/embed/${id}" title="Live delivery route" loading="lazy" allowfullscreen style="width:100%;height:420px;border:0;border-radius:12px;display:block"></iframe>`;
+      const script = `<script src="${base}/embed.js" data-route="${id}" data-height="420px"><\/script>`;
+      document.getElementById("iframeSnippet").textContent = iframe;
+      document.getElementById("scriptSnippet").textContent = script;
+      const preview = document.getElementById("previewLink");
+      preview.href = current ? base + "/embed/" + current.id : "#";
+    }
+
+    document.getElementById("copyIframe").addEventListener("click", () => copyText(document.getElementById("iframeSnippet").textContent));
+    document.getElementById("copyScript").addEventListener("click", () => copyText(document.getElementById("scriptSnippet").textContent));
+    document.getElementById("newReroll").addEventListener("click", () => {
+      wordByStop.new = randomWord(wordFor("new"));
+      updateNewPreview();
+    });
+    ["newFirst", "newLast", "newZip"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", updateNewPreview);
+    });
+    stopList.addEventListener("input", (e) => {
+      const first = e.target.getAttribute("data-first");
+      const last = e.target.getAttribute("data-last");
+      const zip = e.target.getAttribute("data-zip");
+      const id = first || last || zip;
+      if (!id) return;
+      const preview = stopList.querySelector('[data-preview="'+id+'"]');
+      if (preview) {
+        preview.textContent = previewFrom(
+          stopList.querySelector('[data-first="'+id+'"]')?.value || "",
+          stopList.querySelector('[data-last="'+id+'"]')?.value || "",
+          stopList.querySelector('[data-zip="'+id+'"]')?.value || "",
+          wordFor(id)
+        );
+      }
+    });
+    document.getElementById("csvFile").addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      document.getElementById("csvText").value = await file.text();
+    });
+    document.getElementById("importCsv").addEventListener("click", async () => {
+      if (!current) return;
+      const csv = document.getElementById("csvText").value;
+      if (!csv.trim()) { stopStatus.textContent = "Paste a CSV or choose a file first."; return; }
+      stopStatus.className = "status";
+      stopStatus.textContent = "Importing (addresses are looked up one per second)…";
+      try {
+        const result = await api("/api/routes/" + current.id + "/stops/import", { method: "POST", body: JSON.stringify({ csv }) });
+        const codes = (result.added || []).filter((a) => a.code).map((a) => a.code);
+        (result.added || []).forEach((a) => { if (a.code && a.stop?.id) lastCodes[a.stop.id] = a.code; });
+        const failed = result.errors?.length ? ` ${result.errors.length} failed.` : "";
+        stopStatus.textContent = `Imported ${result.added.length} stops.` + (codes.length ? " Codes: " + codes.join(", ") : "") + failed;
+        await selectRoute(current.id);
+        await loadRoutes(current.id);
+      } catch (err) {
+        stopStatus.textContent = err.message;
+        stopStatus.className = "status err";
+      }
+    });
+
+    async function copyText(text) {
+      try { await navigator.clipboard.writeText(text); stopStatus.textContent = "Copied."; stopStatus.className = "status"; }
+      catch { stopStatus.textContent = "Copy failed — select the snippet instead."; }
+    }
+
+    shareBtn.addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        locStatus.textContent = "This browser cannot share location.";
+        locStatus.className = "status err";
+        return;
+      }
+      locStatus.textContent = "Waiting for GPS…";
+      locStatus.className = "status";
+      watchId = navigator.geolocation.watchPosition(onPosition, onPosErr, {
+        enableHighAccuracy: true,
+        maximumAge: 5000,
+        timeout: 20000
+      });
+      shareBtn.classList.add("hidden");
+      stopBtn.classList.remove("hidden");
+    });
+
+    stopBtn.addEventListener("click", () => {
+      if (watchId != null) navigator.geolocation.clearWatch(watchId);
+      watchId = null;
+      shareBtn.classList.remove("hidden");
+      stopBtn.classList.add("hidden");
+      locStatus.textContent = "Location is off.";
+      locStatus.className = "status";
+    });
+
+    async function onPosition(pos) {
+      if (!current) return;
+      const t = Date.now();
+      if (t - lastPost < 15000) return;
+      lastPost = t;
+      try {
+        await api("/api/routes/" + current.id + "/location", {
+          method: "POST",
+          body: JSON.stringify({
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            heading: Number.isFinite(pos.coords.heading) ? pos.coords.heading : null,
+            accuracy: pos.coords.accuracy,
+            speed: Number.isFinite(pos.coords.speed) ? pos.coords.speed : null
+          })
+        });
+        locStatus.textContent = "Live · updated " + new Date().toLocaleTimeString();
+        locStatus.className = "status live";
+      } catch (err) {
+        locStatus.textContent = err.message;
+        locStatus.className = "status err";
+      }
+    }
+
+    function onPosErr(err) {
+      locStatus.textContent = err.message || "Location permission denied.";
+      locStatus.className = "status err";
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    if (token) loginForm.requestSubmit();
+  </script>
+</body>
+</html>
