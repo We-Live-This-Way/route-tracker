@@ -146,7 +146,8 @@ async function handle(req, res) {
     }
     const short = ensureShortId(stop);
     const link = PUBLIC_BASE_URL + "/t/" + encodeURIComponent(short) + "#" + normalized;
-    return json(res, 200, { short, embedUrl: link, fullUrl: link });
+    const frameLink = PUBLIC_BASE_URL + "/frame/" + encodeURIComponent(short) + "#" + normalized;
+    return json(res, 200, { short, embedUrl: link, fullUrl: frameLink });
   }
 
   const unlockMatch = path.match(/^\/api\/public\/([^/]+)\/unlock$/);
@@ -458,6 +459,16 @@ async function handle(req, res) {
     const stop = getStopByShort(decodeURIComponent(trackPage[1]));
     if (!stop) return sendFile(res, join(publicDir, "missing.html"), {}, 404);
     return sendFile(res, join(publicDir, "track.html"), {
+      "Cache-Control": "no-store",
+      "Content-Security-Policy": "frame-ancestors *",
+    });
+  }
+
+  const framePage = path.match(/^\/frame\/([^/]+)$/);
+  if (framePage && method === "GET") {
+    const stop = getStopByShort(decodeURIComponent(framePage[1]));
+    if (!stop) return sendFile(res, join(publicDir, "missing.html"), {}, 404);
+    return sendFile(res, join(publicDir, "frame.html"), {
       "Cache-Control": "no-store",
       "Content-Security-Policy": "frame-ancestors *",
     });
