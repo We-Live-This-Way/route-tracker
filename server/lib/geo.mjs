@@ -95,7 +95,7 @@ export async function routePath(stops) {
     };
   }
   const coord = points.map((s) => `${s.lng},${s.lat}`).join(";");
-  const url = `${OSRM_URL}/route/v1/driving/${coord}?overview=full&geometries=geojson`;
+  const url = `${OSRM_URL}/route/v1/driving/${coord}?overview=simplified&geometries=geojson`;
   try {
     const res = await fetch(url, {
       headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
