@@ -68,7 +68,11 @@ object CsvParser {
     }
 
     private val headerAliases = mapOf(
-        "address" to listOf("address", "addr", "stop", "location"),
+        // NOTE: "stop" is NOT an address alias — a "Stop" column is the stop
+        // number/sequence (e.g. a route export with Stop,Type,Name,Street
+        // Address,City,Full Address). "street_address"/"full_address" are
+        // the real address columns in that format.
+        "address" to listOf("address", "addr", "street_address", "full_address", "location"),
         "first" to listOf("first", "first_initial", "firstinitial", "first_name", "firstname"),
         "last" to listOf("last", "last_initial", "lastinitial", "last_name", "lastname"),
         "initials" to listOf("initials", "init", "name", "customer"),
