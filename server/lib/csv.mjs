@@ -41,7 +41,11 @@ export function parseCsv(text) {
 }
 
 const HEADER_ALIASES = {
-  address: ["address", "addr", "stop", "location"],
+  // NOTE: "stop" is NOT an address alias — a "Stop" column is the stop
+  // number/sequence (e.g. a route export with Stop,Type,Name,Street
+  // Address,City,Full Address). "street_address"/"full_address" are the
+  // real address columns in that format.
+  address: ["address", "addr", "street_address", "full_address", "location"],
   first: ["first", "first_initial", "firstinitial", "first_name", "firstname"],
   last: ["last", "last_initial", "lastinitial", "last_name", "lastname"],
   initials: ["initials", "init", "name", "customer"],
